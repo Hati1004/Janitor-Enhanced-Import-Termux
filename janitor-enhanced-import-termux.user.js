@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Janitor Enhanced Import (Termux)
 // @namespace    hati1004-janitor-enhanced-import-termux
-// @version      2.3.1
+// @version      2.3.2
 // @description  janitorai.com 캐릭터/로어북 페이지에서 데이터를 same-origin으로 가져와 로컬 SillyTavern 플러그인으로 바로 전송합니다. (Termux용, 토큰 자동 감지)
 // @match        https://janitorai.com/*
 // @match        https://jani.com/*
@@ -191,9 +191,10 @@
         if (!el) {
             el = document.createElement('div');
             el.id = 'jaiei-toast';
-            el.style.cssText = 'position:fixed;bottom:20px;right:20px;z-index:2147483647;padding:12px 16px;' +
-                                'border-radius:8px;font:14px/1.4 sans-serif;max-width:320px;color:#fff;' +
+            el.style.cssText = 'position:fixed;bottom:84px;right:8px;z-index:2147483647;padding:8px 10px;' +
+                                'border-radius:8px;font:12px/1.4 sans-serif;max-width:min(320px,85vw);white-space:pre-line;color:#fff;' +
                                 'box-shadow:0 2px 10px rgba(0,0,0,.35);white-space:pre-wrap;';
+            el.onclick = () => { el.style.display = 'none'; };
             document.body.appendChild(el);
         }
         el.style.background = isError ? '#B23A48' : '#2E7D32';
@@ -936,8 +937,8 @@
         if (document.getElementById('jaiei-btn')) return;
         const btn = document.createElement('button');
         btn.id = 'jaiei-btn';
-        btn.textContent = '📤 ST로 보내기';
-        btn.style.cssText = 'position:fixed;bottom:20px;left:20px;z-index:2147483647;padding:10px 16px;' +
+        btn.textContent = '📤 캐릭터만';
+        btn.style.cssText = 'position:fixed;bottom:12px;left:8px;z-index:2147483647;padding:5px 9px;font:bold 11px/1.4 sans-serif;opacity:.85;' +
                              'border:none;border-radius:8px;background:#5865F2;color:#fff;font-weight:bold;' +
                              'cursor:pointer;box-shadow:0 2px 10px rgba(0,0,0,.35);';
         btn.onclick = sendToSillyTavern;
@@ -1014,8 +1015,8 @@
         if (document.getElementById('jaiei-lore-btn')) return;
         const btn = document.createElement('button');
         btn.id = 'jaiei-lore-btn';
-        btn.textContent = '📚 로어북 ST로 보내기';
-        btn.style.cssText = 'position:fixed;bottom:70px;left:20px;z-index:2147483647;padding:10px 16px;' +
+        btn.textContent = '📚 로어북 전송';
+        btn.style.cssText = 'position:fixed;bottom:46px;left:8px;z-index:2147483647;padding:5px 9px;font:bold 11px/1.4 sans-serif;opacity:.85;' +
                              'border:none;border-radius:8px;background:#8B5CF6;color:#fff;font-weight:bold;' +
                              'cursor:pointer;box-shadow:0 2px 10px rgba(0,0,0,.35);';
         btn.onclick = sendLorebookToSillyTavern;
@@ -1488,7 +1489,7 @@
             mine.setAttribute('data-jai-own', '1');
             mine.type = 'button';
             mine.textContent = '📚 ST로 보내기';
-            mine.style.cssText = 'margin:6px 0 0 8px;padding:8px 14px;border:none;border-radius:8px;background:#8B5CF6;color:#fff;font-weight:bold;cursor:pointer;';
+            mine.style.cssText = 'margin:4px 0 0 6px;padding:4px 8px;font-size:11px;border:none;border-radius:8px;background:#8B5CF6;color:#fff;font-weight:bold;cursor:pointer;';
             mine.onclick = (ev) => { ev.preventDefault(); ev.stopPropagation(); sendOneLorebook(b); };
             b.insertAdjacentElement('afterend', mine);
         }
@@ -1498,8 +1499,8 @@
         if (document.getElementById('jaiei-btn-link')) return;
         const btn = document.createElement('button');
         btn.id = 'jaiei-btn-link';
-        btn.textContent = '🧩 캐릭터+로어북 연결 전송';
-        btn.style.cssText = 'position:fixed;bottom:70px;left:20px;z-index:2147483647;padding:10px 16px;' +
+        btn.textContent = '🧩 캐릭터+로어북';
+        btn.style.cssText = 'position:fixed;bottom:46px;left:8px;z-index:2147483647;padding:5px 9px;font:bold 11px/1.4 sans-serif;opacity:.85;' +
                              'border:none;border-radius:8px;background:#0EA5A4;color:#fff;font-weight:bold;' +
                              'cursor:pointer;box-shadow:0 2px 10px rgba(0,0,0,.35);';
         btn.onclick = sendCharacterWithLorebooks;
