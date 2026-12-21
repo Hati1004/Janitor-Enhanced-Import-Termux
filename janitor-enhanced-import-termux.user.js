@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Janitor Enhanced Import (Termux)
 // @namespace    hati1004-janitor-enhanced-import-termux
-// @version      2.3.0
+// @version      2.3.1
 // @description  janitorai.com 캐릭터/로어북 페이지에서 데이터를 same-origin으로 가져와 로컬 SillyTavern 플러그인으로 바로 전송합니다. (Termux용, 토큰 자동 감지)
 // @match        https://janitorai.com/*
 // @match        https://jani.com/*
@@ -1248,31 +1248,93 @@
             + '\nF12 콘솔의 [JAI-EI] 로그를 확인해 주세요.';
     }
 
-    const CLONE_BTN_RE = /^(?:clone(?:\s+script)?|스크립트\s*복제|복제|클론)$/i;
-    function findCloneButtons() {
-        return Array.from(document.querySelectorAll('button, a, [role="button"]'))
-            .filter(b => !b.hasAttribute('data-jai-own') && CLONE_BTN_RE.test((b.textContent || '').trim()));
+    // 모바일 화면/브라우저 번역에서는 버튼 글자·태그·배치가 달라질 수 있어 넓게 찾는다.
+    const CLONE_BTN_RE = /^(?:(?:clone|duplicate)(?: ?(?:this )?(?:script|lorebook))?|(?:스크립트|로어북|대본) ?(?:복제|복사|클론)(?:하기)?|(?:복제|클론) ?(?:스크립트|로어북|대본)?(?:하기)?)$/i;
+    const CLICKABLE = 'button, a, [role="button"], [role="menuitem"]';
+    const cleanLabel = (s) => String(s || '').replace(/[^\p{L}\p{N}]+/gu, ' ').trim();
+
+    function isCloneLabel(el) {
+        const labels = [el.getAttribute('aria-label'), el.getAttribute('title')];
+        if ((el.textContent || '').length <= 60) labels.push(el.textContent, el.innerText);
+        return labels.some(s => s && CLONE_BTN_RE.test(cleanLabel(s)));
     }
 
-    // Clone 버튼 바로 위 카드에서 스크립트 이름(첫 줄)을 읽는다.
+    function findCloneButtons() {
+        const found = new Set();
+        const collect = (selector) => document.querySelectorAll(selector).forEach(el => {
+            if (!el.closest('[data-jai-own]') && isCloneLabel(el)) found.add(el.closest(CLICKABLE) || el);
+        });
+        collect(CLICKABLE);
+        if (!found.size) collect('div, span');   // <button>이 아닌 모양으로 그려진 경우
+        const list = [...found];
+        return list.filter(a => !list.some(b => a !== b && a.contains(b)));
+    }
+
+    // Clone 버튼이 속한 카드에서 스크립트 이름(첫 줄)을 읽는다.
     function cardTitleFor(btn) {
-        let el = btn;
-        for (let i = 0; i < 5 && el; i++, el = el.parentElement) {
+        const others = findCloneButtons().filter(b => b !== btn);
+        const hasOther = (el) => others.some(b => el.contains(b));
+        const linesOf = (el) => (el.innerText || '').split('\n').map(x => x.trim()).filter(x => x
+            && !/^(lorebook|script|scripts|로어북|스크립트|public|private|view|open)$/i.test(x)
+            && !CLONE_BTN_RE.test(cleanLabel(x)) && !/ST로 보내기/.test(x));
+        // 1) 버튼(또는 상위 요소) 바로 앞 형제
+        for (let el = btn, i = 0; i < 6 && el && el !== document.body && !hasOther(el); i++, el = el.parentElement) {
             const prev = el.previousElementSibling;
-            if (!prev) continue;
+            if (!prev || hasOther(prev)) continue;
             const txt = (prev.innerText || '').trim();
             if (!txt || txt.length > 800) continue;
-            const lines = txt.split('\n').map(x => x.trim()).filter(Boolean)
-                .filter(x => !/^(lorebook|script|clone script)$/i.test(x));
-            if (lines.length && (/lorebook/i.test(txt) || i === 0)) return lines[0];
+            const lines = linesOf(prev);
+            if (lines.length && (/lorebook|로어북/i.test(txt) || i === 0)) return lines[0];
+        }
+        // 2) 버튼을 감싼 카드 자체 (모바일 배치)
+        for (let el = btn.parentElement, i = 0; i < 6 && el && el !== document.body && !hasOther(el); i++, el = el.parentElement) {
+            if ((el.innerText || '').length > 800) break;
+            const lines = linesOf(el);
+            if (lines.length) return lines[0];
         }
         return '';
     }
 
+    // 이름을 못 읽어도 버튼은 버리지 않는다. 같은 이름은 번호로 구분.
+    function listScripts() {
+        const seen = new Map();
+        return findCloneButtons().map((btn, i) => {
+            let title = bookTitle(cardTitleFor(btn)) || `로어북 ${i + 1}`;
+            const n = (seen.get(title) || 0) + 1;
+            seen.set(title, n);
+            if (n > 1) title = `${title} (${n})`;
+            return { title, btn };
+        });
+    }
+
+    // 모바일은 화면에 들어와야 그려지는 경우가 있어, 안 보이면 페이지를 훑어 내려가며 찾는다.
+    async function revealCloneButtons() {
+        if (findCloneButtons().length) return true;
+        const y = window.scrollY;
+        const step = Math.max(300, Math.floor(window.innerHeight * 0.7));
+        for (let pos = 0; pos < Math.min(document.documentElement.scrollHeight, 40000); pos += step) {
+            window.scrollTo(0, pos);
+            await sleep(300);
+            if (findCloneButtons().length) return true;
+        }
+        window.scrollTo(0, y);
+        return false;
+    }
+
+    // 못 찾았을 때 원인 확인용: 화면에 있는 관련 버튼 글자 모음
+    function cloneDiag() {
+        const texts = Array.from(document.querySelectorAll(`${CLICKABLE}, [role="tab"]`))
+            .filter(e => !e.closest('[data-jai-own]') && !/^jai/.test(e.id))
+            .map(e => (e.innerText || e.getAttribute('aria-label') || '').replace(/\s+/g, ' ').trim())
+            .filter(t => t && t.length < 40 && /clone|copy|duplicate|script|lore|복제|복사|클론|스크립트|로어/i.test(t));
+        return [...new Set(texts)].slice(0, 8).join(' | ') || '(관련 버튼 없음)';
+    }
+
     async function waitForCloneButton(title) {
         for (let i = 0; i < 30; i++) {
-            const b = findCloneButtons().find(x => bookTitle(cardTitleFor(x)) === title);
-            if (b) return b;
+            const hit = listScripts().find(x => x.title === title);
+            if (hit) return hit.btn;
+            if (i === 5) await revealCloneButtons();
             await sleep(400);
         }
         return null;
@@ -1378,14 +1440,15 @@
             toast('🔄 캐릭터 데이터 가져오는 중...');
             const apiData = await fetchCharacterData(uuid);
 
-            const titles = [...new Set(findCloneButtons().map(b => bookTitle(cardTitleFor(b))).filter(Boolean))];
+            toast('🔍 로어북 복제 버튼 찾는 중...', false, 30000);
+            await revealCloneButtons();
+            const titles = listScripts().map(x => x.title);
             let chosen = [];
             if (titles.length) {
                 chosen = await pickScripts(titles);
                 if (chosen === null) return toast('취소했어요.');
-            } else {
-                toast('ℹ️ 이 캐릭터 페이지에서 Clone script 버튼을 못 찾아서 캐릭터만 보낼게요.', false, 5000);
-                await sleep(1500);
+            } else if (!confirm('Clone script(스크립트 복제) 버튼을 못 찾았어요.\n캐릭터만 보낼까요?\n\n화면의 관련 버튼: ' + cloneDiag())) {
+                return toast('취소했어요.');
             }
 
             const entries = [], done = [], failed = [], sources = [];
