@@ -69,4 +69,4 @@ fi
 
 echo
 echo "끝! SillyTavern을 (재)시작하고 콘솔에 아래 문구가 뜨는지 확인하세요."
-echo "  [Janitor] 🟢 플러그인 로드 완료"
+echo "  [Janitor 플러그인] 🟢 백엔드 서버 완벽 로드 완료!"
